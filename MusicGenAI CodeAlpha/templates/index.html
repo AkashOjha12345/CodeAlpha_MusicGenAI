@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎵 AI Music Composer</title>
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:       #0d0d1a;
+      --surface:  #1a1a2e;
+      --card:     #16213e;
+      --accent:   #7c3aed;
+      --accent2:  #06b6d4;
+      --success:  #10b981;
+      --danger:   #ef4444;
+      --text:     #e2e8f0;
+      --muted:    #94a3b8;
+      --border:   #2d3748;
+      --radius:   12px;
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+    header h1 span { color: var(--accent); }
+    .status-badges { margin-left: auto; display: flex; gap: 0.5rem; }
+    .badge {
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid;
+    }
+    .badge.ready   { color: var(--success); border-color: var(--success); background: #10b98115; }
+    .badge.missing { color: var(--danger);  border-color: var(--danger);  background: #ef444415; }
+
+    main {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--accent2);
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* ── Form Controls ── */
+    .field { margin-bottom: 1rem; }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+      font-weight: 500;
+    }
+    select, input[type="range"], input[type="number"], input[type="file"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    input[type="range"] { padding: 0.25rem 0; cursor: pointer; accent-color: var(--accent); }
+    .range-row { display: flex; align-items: center; gap: 0.75rem; }
+    .range-row span { min-width: 2.5rem; text-align: right; font-size: 0.85rem; color: var(--accent2); font-weight: 600; }
+
+    .toggle-row { display: flex; align-items: center; gap: 0.75rem; }
+    .toggle { position: relative; width: 40px; height: 22px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider-toggle {
+      position: absolute; inset: 0;
+      background: var(--border);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .slider-toggle::before {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 3px; top: 3px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle input:checked + .slider-toggle { background: var(--accent); }
+    .toggle input:checked + .slider-toggle::before { transform: translateX(18px); }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .tab-btn {
+      flex: 1;
+      padding: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Buttons ── */
+    .btn {
+      width: 100%;
+      padding: 0.75rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: #6d28d9; }
+    .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent2); color: var(--accent2); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Progress ── */
+    .progress-wrap { margin-top: 1rem; display: none; }
+    .progress-bar-bg {
+      height: 6px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 999px;
+      width: 0%;
+      transition: width 0.4s;
+      animation: pulse-bar 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse-bar {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    .progress-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.4rem; text-align: center; }
+
+    /* ── Output panel ── */
+    .output-panel { display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .piano-roll-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      min-height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .piano-roll-wrap img { width: 100%; display: block; }
+    .piano-roll-placeholder {
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 2rem;
+    }
+    .piano-roll-placeholder .icon { font-size: 3rem; display: block; margin-bottom: 0.5rem; }
+
+    /* ── Audio player ── */
+    .audio-section { display: none; }
+    audio {
+      width: 100%;
+      border-radius: 8px;
+      accent-color: var(--accent);
+    }
+    audio::-webkit-media-controls-panel { background: var(--surface); }
+
+    /* ── Download row ── */
+    .download-row { display: flex; gap: 0.75rem; }
+    .download-row .btn { flex: 1; }
+
+    /* ── History ── */
+    .history-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; max-height: 220px; overflow-y: auto; }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .history-item:hover { border-color: var(--accent2); }
+    .history-item .hi-name { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .history-item .hi-tag {
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: white;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 1.25rem;
+      font-size: 0.875rem;
+      color: var(--text);
+      box-shadow: 0 8px 32px #0008;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s;
+      z-index: 999;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+    #toast.success { border-color: var(--success); color: var(--success); }
+    #toast.error   { border-color: var(--danger);  color: var(--danger); }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span style="font-size:1.8rem">🎵</span>
+  <h1>AI <span>Music</span> Composer</h1>
+  <div class="status-badges" id="statusBadges">
+    <span class="badge missing" id="lstmBadge">LSTM ✗</span>
+    <span class="badge missing" id="ganBadge">GAN ✗</span>
+  </div>
+</header>
+
+<main>
+  <!-- ── Left: Controls ── -->
+  <aside>
+    <div class="card">
+      <h2>🎛️ Composer Settings</h2>
+
+      <!-- Tabs: Generate / Continue -->
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('generate', this)">✨ Generate</button>
+        <button class="tab-btn" onclick="switchTab('continue', this)">🔗 Continue</button>
+      </div>
+
+      <!-- Generate Tab -->
+      <div class="tab-panel active" id="tab-generate">
+        <div class="field">
+          <label>Model</label>
+          <select id="modelSelect">
+            <option value="lstm">LSTM (Neural Network)</option>
+            <option value="gan">GAN (Adversarial)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Genre</label>
+          <select id="genreSelect">
+            <option value="general">🎼 General</option>
+            <option value="classical">🎻 Classical</option>
+            <option value="jazz">🎷 Jazz</option>
+            <option value="pop">🎤 Pop</option>
+            <option value="rock">🎸 Rock</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Number of Notes</label>
+          <div class="range-row">
+            <input type="range" id="numNotes" min="50" max="1000" value="300" step="50"
+                   oninput="document.getElementById('numNotesVal').textContent=this.value" />
+            <span id="numNotesVal">300</span>
+          </div>
+        </div>
+
+        <div class="field" id="tempField">
+          <label>Temperature <small style="color:var(--muted)">(creativity)</small></label>
+          <div class="range-row">
+            <input type="range" id="temperature" min="0.2" max="2.0" value="1.0" step="0.1"
+                   oninput="document.getElementById('tempVal').textContent=parseFloat(this.value).toFixed(1)" />
+            <span id="tempVal">1.0</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Tempo (BPM)</label>
+          <div class="range-row">
+            <input type="range" id="tempo" min="40" max="240" value="120" step="5"
+                   oninput="document.getElementById('tempoVal').textContent=this.value" />
+            <span id="tempoVal">120</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="toggle-row">
+            <label class="toggle">
+              <input type="checkbox" id="convertMp3" />
+              <span class="slider-toggle"></span>
+            </label>
+            <span style="font-size:0.85rem">Convert to MP3</span>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="generateBtn" onclick="startGenerate()">
+          ▶ Generate Music
+        </button>
+      </div>
+
+      <!-- Continue Tab -->
+      <div class="tab-panel" id="tab-continue">
+        <div class="field">
+          <label>Upload MIDI to continue</label>
+          <input type="file" id="uploadMidi" accept=".mid,.midi" />
+        </div>
+
+        <div class="field">
+          <label>Notes to add</label>
+          <div class="range-row">
+            <input type="range" id="contNotes" min="50" max="500" value="200" step="50"
+                   oninput="document.getElementById('contNotesVal').textContent=this.value" />
+            <span id="contNotesVal">200</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Temperature</label>
+          <div class="range-row">
+            <input type="range" id="contTemp" min="0.2" max="2.0" value="1.0" step="0.1"
+                   oninput="document.getElementById('contTempVal').textContent=parseFloat(this.value).toFixed(1)" />
+            <span id="contTempVal">1.0</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Tempo (BPM)</label>
+          <div class="range-row">
+            <input type="range" id="contTempo" min="40" max="240" value="120" step="5"
+                   oninput="document.getElementById('contTempoVal').textContent=this.value" />
+            <span id="contTempoVal">120</span>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" id="continueBtn" onclick="startContinue()">
+          🔗 Continue Melody
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar-bg"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="progress-label" id="progressLabel">Composing…</div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="card" style="margin-top:1.25rem">
+      <h2>📂 History</h2>
+      <ul class="history-list" id="historyList">
+        <li style="color:var(--muted);font-size:0.82rem;text-align:center;padding:1rem">No generations yet</li>
+      </ul>
+    </div>
+  </aside>
+
+  <!-- ── Right: Output ── -->
+  <section class="output-panel">
+    <!-- Piano Roll -->
+    <div class="card">
+      <h2>🎹 Piano Roll</h2>
+      <div class="piano-roll-wrap" id="pianoRollWrap">
+        <div class="piano-roll-placeholder">
+          <span class="icon">🎼</span>
+          Generate music to see the piano roll visualization
+        </div>
+      </div>
+    </div>
+
+    <!-- Player -->
+    <div class="card audio-section" id="audioSection">
+      <h2>▶ Player</h2>
+      <audio id="audioPlayer" controls></audio>
+      <div class="download-row" style="margin-top:1rem" id="downloadRow"></div>
+    </div>
+
+    <!-- Real-time log -->
+    <div class="card">
+      <h2>📡 Real-time Composer Log</h2>
+      <div id="composerLog" style="
+        background:var(--surface);
+        border-radius:8px;
+        padding:1rem;
+        font-family:monospace;
+        font-size:0.8rem;
+        color:var(--muted);
+        min-height:80px;
+        max-height:180px;
+        overflow-y:auto;
+        line-height:1.6;
+      ">Waiting for generation…</div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+  // ── State ──
+  let currentJobId = null;
+  let currentGenre = 'general';
+  let history = [];
+
+  // ── On load: check model status ──
+  window.addEventListener('DOMContentLoaded', () => {
+    checkStatus();
+    // Hide temperature for GAN
+    document.getElementById('modelSelect').addEventListener('change', e => {
+      document.getElementById('tempField').style.display = e.target.value === 'gan' ? 'none' : '';
+    });
+  });
+
+  async function checkStatus() {
+    try {
+      const r = await fetch('/status');
+      const d = await r.json();
+      const lb = document.getElementById('lstmBadge');
+      const gb = document.getElementById('ganBadge');
+      lb.textContent = d.lstm ? 'LSTM ✓' : 'LSTM ✗';
+      lb.className = 'badge ' + (d.lstm ? 'ready' : 'missing');
+      gb.textContent = d.gan ? 'GAN ✓' : 'GAN ✗';
+      gb.className = 'badge ' + (d.gan ? 'ready' : 'missing');
+    } catch {}
+  }
+
+  // ── Tabs ──
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // ── Generate ──
+  async function startGenerate() {
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    currentGenre = document.getElementById('genreSelect').value;
+
+    const payload = {
+      model:       document.getElementById('modelSelect').value,
+      genre:       currentGenre,
+      num_notes:   parseInt(document.getElementById('numNotes').value),
+      temperature: parseFloat(document.getElementById('temperature').value),
+      tempo:       parseInt(document.getElementById('tempo').value),
+      convert_mp3: document.getElementById('convertMp3').checked,
+    };
+
+    showProgress(true, 'Sending request…');
+    log('🚀 Starting generation: ' + JSON.stringify(payload));
+
+    try {
+      const r = await fetch('/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const { job_id } = await r.json();
+      currentJobId = job_id;
+      log('📋 Job ID: ' + job_id);
+      pollJob(job_id, btn);
+    } catch (e) {
+      showToast('Request failed: ' + e.message, 'error');
+      showProgress(false);
+      btn.disabled = false;
+    }
+  }
+
+  // ── Continue ──
+  async function startContinue() {
+    const btn = document.getElementById('continueBtn');
+    const fileInput = document.getElementById('uploadMidi');
+    if (!fileInput.files.length) {
+      showToast('Please upload a MIDI file first', 'error');
+      return;
+    }
+    btn.disabled = true;
+    currentGenre = 'continuation';
+
+    const fd = new FormData();
+    fd.append('file', fileInput.files[0]);
+    fd.append('num_notes', document.getElementById('contNotes').value);
+    fd.append('temperature', document.getElementById('contTemp').value);
+    fd.append('tempo', document.getElementById('contTempo').value);
+
+    showProgress(true, 'Uploading and continuing melody…');
+    log('🔗 Starting melody continuation…');
+
+    try {
+      const r = await fetch('/continue', { method: 'POST', body: fd });
+      const { job_id } = await r.json();
+      currentJobId = job_id;
+      log('📋 Job ID: ' + job_id);
+      pollJob(job_id, btn);
+    } catch (e) {
+      showToast('Request failed: ' + e.message, 'error');
+      showProgress(false);
+      btn.disabled = false;
+    }
+  }
+
+  // ── Poll job via SSE ──
+  function pollJob(jobId, btn) {
+    const evtSource = new EventSource('/realtime_stream/' + jobId);
+    let progress = 10;
+
+    evtSource.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      log('📡 Status: ' + data.status + (data.file ? ' → ' + data.file : ''));
+
+      if (data.status === 'running') {
+        progress = Math.min(progress + 15, 85);
+        setProgress(progress, 'Composing…');
+      }
+
+      if (data.status === 'done') {
+        evtSource.close();
+        setProgress(100, 'Done!');
+        setTimeout(() => showProgress(false), 800);
+        btn.disabled = false;
+        onJobDone(data);
+      }
+
+      if (data.status === 'error') {
+        evtSource.close();
+        showProgress(false);
+        btn.disabled = false;
+        showToast('Error: ' + data.error, 'error');
+        log('❌ Error: ' + data.error);
+      }
+    };
+
+    evtSource.onerror = () => {
+      evtSource.close();
+      // Fallback: poll via fetch
+      setTimeout(() => fetchJobStatus(jobId, btn), 1000);
+    };
+  }
+
+  async function fetchJobStatus(jobId, btn) {
+    try {
+      const r = await fetch('/job/' + jobId);
+      const data = await r.json();
+      log('📡 Status: ' + data.status);
+      if (data.status === 'running') {
+        setTimeout(() => fetchJobStatus(jobId, btn), 1500);
+      } else if (data.status === 'done') {
+        showProgress(false);
+        btn.disabled = false;
+        onJobDone(data);
+      } else if (data.status === 'error') {
+        showProgress(false);
+        btn.disabled = false;
+        showToast('Error: ' + data.error, 'error');
+      }
+    } catch {
+      setTimeout(() => fetchJobStatus(jobId, btn), 2000);
+    }
+  }
+
+  // ── Handle completed job ──
+  async function onJobDone(data) {
+    const filename = data.file;
+    const mp3file  = data.mp3 || null;
+    const genre    = data.genre || currentGenre;
+
+    showToast('🎵 Music generated!', 'success');
+    log('✅ Generated: ' + filename);
+
+    // Add to history
+    addHistory(filename, genre, mp3file);
+
+    // Load piano roll
+    await loadPianoRoll(filename, genre);
+
+    // Show player
+    showPlayer(filename, mp3file);
+  }
+
+  async function loadPianoRoll(filename, genre) {
+    const wrap = document.getElementById('pianoRollWrap');
+    wrap.innerHTML = '<div class="piano-roll-placeholder"><span class="icon">⏳</span>Rendering piano roll…</div>';
+    try {
+      const r = await fetch(`/piano_roll/${filename}?genre=${genre}`);
+      const d = await r.json();
+      if (d.image) {
+        wrap.innerHTML = `<img src="data:image/png;base64,${d.image}" alt="Piano Roll" />`;
+      } else {
+        wrap.innerHTML = '<div class="piano-roll-placeholder"><span class="icon">⚠️</span>' + (d.error || 'Could not render') + '</div>';
+      }
+    } catch (e) {
+      wrap.innerHTML = '<div class="piano-roll-placeholder"><span class="icon">⚠️</span>Failed to load piano roll</div>';
+    }
+  }
+
+  function showPlayer(midiFile, mp3File) {
+    const section = document.getElementById('audioSection');
+    const player  = document.getElementById('audioPlayer');
+    const row     = document.getElementById('downloadRow');
+
+    section.style.display = 'block';
+
+    // Prefer MP3 for playback if available
+    const playFile = mp3File || midiFile;
+    player.src = '/stream/' + playFile;
+    player.load();
+
+    // Download buttons
+    row.innerHTML = '';
+    const midiBtn = document.createElement('button');
+    midiBtn.className = 'btn btn-secondary';
+    midiBtn.innerHTML = '⬇ MIDI';
+    midiBtn.onclick = () => window.location = '/download/' + midiFile;
+    row.appendChild(midiBtn);
+
+    if (mp3File) {
+      const mp3Btn = document.createElement('button');
+      mp3Btn.className = 'btn btn-secondary';
+      mp3Btn.innerHTML = '⬇ MP3';
+      mp3Btn.onclick = () => window.location = '/download/' + mp3File;
+      row.appendChild(mp3Btn);
+    }
+  }
+
+  // ── History ──
+  function addHistory(filename, genre, mp3file) {
+    history.unshift({ filename, genre, mp3file });
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (!history.length) return;
+    list.innerHTML = history.map((h, i) => `
+      <li class="history-item" onclick="loadHistoryItem(${i})">
+        <span class="hi-name">${h.filename}</span>
+        <span class="hi-tag">${h.genre}</span>
+      </li>
+    `).join('');
+  }
+
+  async function loadHistoryItem(i) {
+    const h = history[i];
+    await loadPianoRoll(h.filename, h.genre);
+    showPlayer(h.filename, h.mp3file);
+    log('📂 Loaded from history: ' + h.filename);
+  }
+
+  // ── Progress ──
+  function showProgress(show, label = '') {
+    const wrap = document.getElementById('progressWrap');
+    wrap.style.display = show ? 'block' : 'none';
+    if (label) document.getElementById('progressLabel').textContent = label;
+    if (!show) setProgress(0);
+  }
+  function setProgress(pct, label) {
+    document.getElementById('progressBar').style.width = pct + '%';
+    if (label) document.getElementById('progressLabel').textContent = label;
+  }
+
+  // ── Log ──
+  function log(msg) {
+    const el = document.getElementById('composerLog');
+    const ts = new Date().toLocaleTimeString();
+    el.innerHTML += `<div><span style="color:var(--accent2)">[${ts}]</span> ${msg}</div>`;
+    el.scrollTop = el.scrollHeight;
+  }
+
+  // ── Toast ──
+  function showToast(msg, type = '') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'show ' + type;
+    setTimeout(() => t.className = '', 3500);
+  }
+</script>
+</body>
+</html>
